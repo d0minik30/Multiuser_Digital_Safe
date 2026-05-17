@@ -1,0 +1,25 @@
+# Vivado build artifacts
+*.cache/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+*.Xil/
+
+# Vivado logs / journals
+*.jou
+*.log
+*.str
+*.pb
+vivado_*.backup.jou
+vivado_*.backup.log
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Vivado design checkpoint files (build artifacts)
+*.dcp
+
+# Vivado runtime files
+dfx_runtime.txt
