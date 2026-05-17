@@ -23,3 +23,7 @@ Thumbs.db
 
 # Vivado runtime files
 dfx_runtime.txt
+
+*.backup
+*.bak
+vivado*.str
