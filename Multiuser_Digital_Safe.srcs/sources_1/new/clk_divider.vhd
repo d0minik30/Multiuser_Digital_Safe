@@ -1,22 +1,19 @@
--- =============================================================
--- clk_divider.vhd
--- Resource 9: Frequency Divider
--- Generates CLK_1Hz and CLK_1kHz from 100 MHz system clock
--- Based on counter bit-tap method (same style as freq_div)
--- cnt(26) toggles at ~1.49 Hz  → used as CLK_1Hz  for timers
--- cnt(16) toggles at ~763 Hz   → used as CLK_1kHz for SSD
--- =============================================================
-
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
+
+-- Generates two timebases from the 100 MHz board clock:
+--   CLK_1kHz : bit-tap from cnt_fast(16). Toggles ~763 Hz, used for SSD scan.
+--   TICK_1Hz : exact 1-cycle pulse every 100M cycles, used as enable for timers.
+-- Two separate counters because the SSD doesn't need an accurate frequency
+-- but the timers count actual seconds.
 
 entity clk_divider is
     Port (
         CLK      : in  STD_LOGIC;
         RST      : in  STD_LOGIC;
-        CLK_1kHz : out STD_LOGIC;   -- ~763 Hz, fine for SSD
-        TICK_1Hz : out STD_LOGIC    -- 1-cycle pulse every 1.000 s
+        CLK_1kHz : out STD_LOGIC;
+        TICK_1Hz : out STD_LOGIC
     );
 end clk_divider;
 
@@ -34,9 +31,13 @@ begin
                 tick_reg <= '0';
             else
                 cnt_fast <= cnt_fast + 1;
+
+                -- 99_999_999 = (100MHz / 1Hz) - 1.
+                -- N-1 because counter starts at 0, so we live through N values
+                -- (0..N-1) before resetting -> exactly N cycles = 1 second.
                 if cnt_sec = 99_999_999 then
                     cnt_sec  <= (others => '0');
-                    tick_reg <= '1';   -- one-cycle pulse
+                    tick_reg <= '1';
                 else
                     cnt_sec  <= cnt_sec + 1;
                     tick_reg <= '0';

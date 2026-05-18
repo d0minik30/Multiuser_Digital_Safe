@@ -1,17 +1,17 @@
--- =============================================================
--- keypad_scanner.vhd
--- Drives COL one-cold, reads ROW (active low).
--- PmodKYPD layout:
---   col0 col1 col2 col3
--- r0:  1   2   3   A
--- r1:  4   5   6   B
--- r2:  7   8   9   C
--- r3:  0   F   E   D
--- =============================================================
-
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
+
+-- Scans the PmodKYPD 4x4 matrix:
+--   FPGA drives COL one-cold (active low), reads ROW (active low).
+--   PmodKYPD has no internal scanner -- pressing a key just shorts a row to a col.
+--   So we cycle which column is low and check which row went low in response.
+-- Key layout:
+--      c0 c1 c2 c3
+--   r0: 1  2  3  A
+--   r1: 4  5  6  B
+--   r2: 7  8  9  C
+--   r3: 0  F  E  D
 
 entity keypad_scanner is
     Port (
@@ -25,14 +25,17 @@ entity keypad_scanner is
 end keypad_scanner;
 
 architecture Behavioral of keypad_scanner is
-    -- 100 MHz / 100_000 = 1 kHz tick = 1 ms per column step
+
+    -- One column step per ms (full sweep = 4 ms)
     constant SCAN_DIV  : integer := 100_000;
     signal   scan_cnt  : integer range 0 to SCAN_DIV-1 := 0;
     signal   scan_tick : std_logic := '0';
 
     signal col_idx : unsigned(1 downto 0) := "00";
 
-    -- Debounce: need 3 consecutive matching samples = ~12 ms stable
+    -- Debounce: same key must be seen on the same column 3 sweeps in a row
+    -- (~12 ms) before we fire KEY_VALID. Cheaper than per-cycle sampling
+    -- because we only check on scan_tick.
     constant STABLE_N : integer := 3;
     signal stable_cnt : integer range 0 to STABLE_N := 0;
     signal cand_key   : std_logic_vector(3 downto 0) := (others => '0');
@@ -65,6 +68,7 @@ architecture Behavioral of keypad_scanner is
         end case;
     end function;
 
+    -- Returns -1 if no row low (or multiple low). Used to detect "exactly one key".
     function row_index(r : std_logic_vector(3 downto 0)) return integer is
     begin
         case r is
@@ -72,19 +76,18 @@ architecture Behavioral of keypad_scanner is
             when "1101" => return 1;
             when "1011" => return 2;
             when "0111" => return 3;
-            when others => return -1;  -- no key or multiple
+            when others => return -1;
         end case;
     end function;
+
 begin
 
-    -- Drive COL one-cold from col_idx
     with col_idx select
         COL <= "1110" when "00",
                "1101" when "01",
                "1011" when "10",
                "0111" when others;
 
-    -- Slow scan tick
     process(CLK)
     begin
         if rising_edge(CLK) then
@@ -101,7 +104,6 @@ begin
         end if;
     end process;
 
-    -- Main scan + debounce
     process(CLK)
         variable r_idx : integer;
     begin
@@ -118,12 +120,13 @@ begin
                 r_idx := row_index(ROW);
 
                 if r_idx /= -1 then
-                    -- A key is pressed on the currently driven column
+                    -- A valid single key is pressed on the column we're driving
                     if decode(to_integer(col_idx), r_idx) = cand_key
                        and col_idx = cand_col then
                         if stable_cnt < STABLE_N then
                             stable_cnt <= stable_cnt + 1;
                         end if;
+                        -- Fire exactly once per held press
                         if stable_cnt = STABLE_N - 1 and fired = '0' then
                             KEY_DATA  <= cand_key;
                             KEY_VALID <= '1';
@@ -135,13 +138,16 @@ begin
                         stable_cnt <= 1;
                         fired      <= '0';
                     end if;
+
+                -- Only treat "no key" as release when we're back on the candidate
+                -- column. Other columns naturally read 1111 even while a key on
+                -- a different column is held -- ignoring those keeps stable_cnt
+                -- from being wiped every sweep.
                 elsif col_idx = cand_col then
-                    -- We're back on the candidate column and key is gone → release
                     stable_cnt <= 0;
                     fired      <= '0';
                 end if;
 
-                -- Advance to next column for next scan tick
                 col_idx <= col_idx + 1;
             end if;
         end if;

@@ -106,11 +106,11 @@ begin
                   "0000";
 
     -- Button debouncers + edge detectors
-    u_inc : entity work.btn_edge
+    u_inc : entity work.btn_press
         port map (CLK => CLK, BTN => INC_BTN, PULSE => inc_pulse);
-    u_dec : entity work.btn_edge
+    u_dec : entity work.btn_press
         port map (CLK => CLK, BTN => DEC_BTN, PULSE => dec_pulse);
-    u_sav : entity work.btn_edge
+    u_sav : entity work.btn_press
         port map (CLK => CLK, BTN => SAVE,    PULSE => save_pulse);
 
     -- User index counter (5 users, wraps 0..4)
