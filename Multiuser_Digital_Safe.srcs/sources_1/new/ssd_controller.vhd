@@ -2,51 +2,60 @@ library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
 
--- Multiplexes 4 hex digits from D_BUS onto the shared 7-segment display.
--- Persistence-of-vision: at ~763 Hz scan, each of the 4 digits is lit
--- ~190 times per second, fast enough that the eye sees a steady display.
+-- Multiplexes 5 hex digits from D_BUS onto the shared 7-segment display.
+-- Persistence-of-vision: at ~763 Hz scan, each of the 5 digits is lit
+-- ~150 times per second, still fast enough that the eye sees a steady display.
 -- BLANK_MASK selects per-digit between hex output and a dash, so positions
 -- the user hasn't typed yet show "-" instead of a confusing "0".
+-- 5 digits to accommodate the admin's 5-digit master code; user passwords
+-- (4 digits) use positions 0..3 with position 4 blanked via BLANK_MASK.
 -- Bit order: SSD_SEG(6) = A, SSD_SEG(0) = G. Active low (0 = lit).
 
 entity ssd_controller is
     Port (
         CLK_1kHz   : in  std_logic;
         RST        : in  std_logic;
-        D_BUS      : in  std_logic_vector(15 downto 0);
-        BLANK_MASK : in  std_logic_vector(3 downto 0);
+        D_BUS      : in  std_logic_vector(19 downto 0);
+        BLANK_MASK : in  std_logic_vector(4 downto 0);
         SSD_SEG    : out std_logic_vector(6 downto 0);
-        SSD_AN     : out std_logic_vector(3 downto 0)
+        SSD_AN     : out std_logic_vector(4 downto 0)
     );
 end ssd_controller;
 
 architecture Behavioral of ssd_controller is
-    signal scan_pos  : unsigned(1 downto 0) := (others => '0');
+    signal scan_pos  : unsigned(2 downto 0) := (others => '0');
     signal nibble    : std_logic_vector(3 downto 0);
     signal show_dash : std_logic;
     signal hex_pat   : std_logic_vector(6 downto 0);
 begin
 
+    -- Scan counter cycles 0..4 (5 positions), wraps to 0.
     process(CLK_1kHz, RST)
     begin
         if RST = '1' then
             scan_pos <= (others => '0');
         elsif rising_edge(CLK_1kHz) then
-            scan_pos <= scan_pos + 1;
+            if scan_pos = "100" then
+                scan_pos <= (others => '0');
+            else
+                scan_pos <= scan_pos + 1;
+            end if;
         end if;
     end process;
 
     with scan_pos select
-        nibble <= D_BUS( 3 downto  0) when "00",
-                  D_BUS( 7 downto  4) when "01",
-                  D_BUS(11 downto  8) when "10",
-                  D_BUS(15 downto 12) when others;
+        nibble <= D_BUS( 3 downto  0) when "000",
+                  D_BUS( 7 downto  4) when "001",
+                  D_BUS(11 downto  8) when "010",
+                  D_BUS(15 downto 12) when "011",
+                  D_BUS(19 downto 16) when others;
 
     with scan_pos select
-        SSD_AN <= "1110" when "00",
-                  "1101" when "01",
-                  "1011" when "10",
-                  "0111" when others;
+        SSD_AN <= "11110" when "000",
+                  "11101" when "001",
+                  "11011" when "010",
+                  "10111" when "011",
+                  "01111" when others;
 
     show_dash <= '1' when BLANK_MASK(to_integer(scan_pos)) = '0' else '0';
 

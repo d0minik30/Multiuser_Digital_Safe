@@ -2,10 +2,10 @@ library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
 
--- Selects which of the 5 user slots is currently active.
--- INC_IDX / DEC_IDX come from debounced BTNR/BTNL edge pulses.
--- Wraps at the boundaries (4 -> 0 on increment, 0 -> 4 on decrement)
--- so the user never gets "stuck" at an end.
+-- Selects which slot is currently active. Navigates 0..5 with wrap:
+--   indices 0..4 = the 5 user slots stored in RAM
+--   index 5      = admin slot (no RAM entry, handled by master comparator)
+-- INC_IDX / DEC_IDX come from debounced BTNR / BTNL edge pulses.
 entity user_index_counter is
     Port (
         CLK         : in  std_logic;
@@ -19,9 +19,9 @@ end user_index_counter;
 
 architecture Behavioral of user_index_counter is
     signal count : unsigned(2 downto 0) := "000";
-    -- 5 users, so valid indices are 0..4. The 3-bit width allows 0..7
-    -- but we cap at 4 manually with this constant.
-    constant MAX_IDX : unsigned(2 downto 0) := "100";
+    -- 6 positions total (0..5). 3 bits could hold up to 7, but we cap
+    -- at 5 manually so indices 6 and 7 never appear.
+    constant MAX_IDX : unsigned(2 downto 0) := "101";
 begin
     process(CLK)
     begin
