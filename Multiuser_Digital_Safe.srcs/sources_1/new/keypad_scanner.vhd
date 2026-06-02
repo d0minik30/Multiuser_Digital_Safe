@@ -26,16 +26,13 @@ end keypad_scanner;
 
 architecture Behavioral of keypad_scanner is
 
-    -- One column step per ms (full sweep = 4 ms)
     constant SCAN_DIV  : integer := 100_000;
     signal   scan_cnt  : integer range 0 to SCAN_DIV-1 := 0;
     signal   scan_tick : std_logic := '0';
 
     signal col_idx : unsigned(1 downto 0) := "00";
 
-    -- Debounce: same key must be seen on the same column 3 sweeps in a row
-    -- (~12 ms) before we fire KEY_VALID. Cheaper than per-cycle sampling
-    -- because we only check on scan_tick.
+    
     constant STABLE_N : integer := 3;
     signal stable_cnt : integer range 0 to STABLE_N := 0;
     signal cand_key   : std_logic_vector(3 downto 0) := (others => '0');
@@ -68,7 +65,6 @@ architecture Behavioral of keypad_scanner is
         end case;
     end function;
 
-    -- Returns -1 if no row low (or multiple low). Used to detect "exactly one key".
     function row_index(r : std_logic_vector(3 downto 0)) return integer is
     begin
         case r is
@@ -109,24 +105,19 @@ begin
     begin
         if rising_edge(CLK) then
             KEY_VALID <= '0';
-
             if RST = '1' then
                 col_idx    <= "00";
                 stable_cnt <= 0;
                 fired      <= '0';
                 cand_key   <= (others => '0');
-
             elsif scan_tick = '1' then
                 r_idx := row_index(ROW);
-
                 if r_idx /= -1 then
-                    -- A valid single key is pressed on the column we're driving
                     if decode(to_integer(col_idx), r_idx) = cand_key
                        and col_idx = cand_col then
                         if stable_cnt < STABLE_N then
                             stable_cnt <= stable_cnt + 1;
                         end if;
-                        -- Fire exactly once per held press
                         if stable_cnt = STABLE_N - 1 and fired = '0' then
                             KEY_DATA  <= cand_key;
                             KEY_VALID <= '1';
@@ -138,11 +129,6 @@ begin
                         stable_cnt <= 1;
                         fired      <= '0';
                     end if;
-
-                -- Only treat "no key" as release when we're back on the candidate
-                -- column. Other columns naturally read 1111 even while a key on
-                -- a different column is held -- ignoring those keeps stable_cnt
-                -- from being wiped every sweep.
                 elsif col_idx = cand_col then
                     stable_cnt <= 0;
                     fired      <= '0';

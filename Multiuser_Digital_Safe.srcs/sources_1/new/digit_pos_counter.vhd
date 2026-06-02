@@ -23,9 +23,7 @@ architecture Behavioral of digit_pos_counter is
     signal count     : unsigned(2 downto 0) := (others => '0');
     signal max_count : unsigned(2 downto 0);
 begin
-    -- 4 digits in user mode, 5 in admin mode
     max_count <= "101" when ADMIN_MODE = '1' else "100";
-
     process(CLK)
     begin
         if rising_edge(CLK) then

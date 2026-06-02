@@ -34,7 +34,7 @@ entity eu is
         INC_ERROR     : in  std_logic;
         RESET_ERROR   : in  std_logic;
         DISP_MODE     : in  std_logic_vector(2 downto 0);
-        -- EU → CU: debounced button pulses
+        -- EU → CU: debounced button
         BTN_OK        : out std_logic;
         BTN_DOWN      : out std_logic;
         BTN_CLEAR     : out std_logic;

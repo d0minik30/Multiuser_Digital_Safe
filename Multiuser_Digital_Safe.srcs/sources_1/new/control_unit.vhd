@@ -1,7 +1,7 @@
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 
--- DISP_MODE encoding (must match ssd_controller):
+-- DISP_MODE encoding:
 --   "000" ENTRY    digit echo with BLANK_MASK
 --   "001" USE_N    U S E - n
 --   "010" OPEN     o P E n -

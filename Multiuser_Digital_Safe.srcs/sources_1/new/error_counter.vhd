@@ -21,7 +21,6 @@ entity error_counter is
 end error_counter;
 
 architecture Behavioral of error_counter is
-    -- 2 bits holds 0..3. Threshold = 3.
     type error_array_t is array (0 to 4) of unsigned(1 downto 0);
     signal error_count : error_array_t := (others => "00");
 

@@ -31,10 +31,6 @@ begin
                 tick_reg <= '0';
             else
                 cnt_fast <= cnt_fast + 1;
-
-                -- 99_999_999 = (100MHz / 1Hz) - 1.
-                -- N-1 because counter starts at 0, so we live through N values
-                -- (0..N-1) before resetting -> exactly N cycles = 1 second.
                 if cnt_sec = 99_999_999 then
                     cnt_sec  <= (others => '0');
                     tick_reg <= '1';

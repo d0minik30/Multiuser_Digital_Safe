@@ -23,8 +23,6 @@ begin
     process(CLK)
     begin
         if rising_edge(CLK) then
-            -- RST and CLEAR both wipe. CLEAR is a logical signal from the FSM
-            -- (lets us reset typed digits without resetting other modules).
             if RST = '1' or CLEAR = '1' then
                 s <= "0000";
             elsif LOAD = '1' then

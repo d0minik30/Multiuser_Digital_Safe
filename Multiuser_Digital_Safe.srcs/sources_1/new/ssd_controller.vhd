@@ -35,7 +35,6 @@ end ssd_controller;
 
 architecture Behavioral of ssd_controller is
 
-    -- Segment patterns: ABCDEFG active-low ('0' = segment lit)
     constant SEG_DASH  : std_logic_vector(6 downto 0) := "1111110";
     constant SEG_BLANK : std_logic_vector(6 downto 0) := "1111111";
     constant SEG_O     : std_logic_vector(6 downto 0) := "0000001";
@@ -54,15 +53,11 @@ architecture Behavioral of ssd_controller is
 
     signal scan_pos : unsigned(2 downto 0) := (others => '0');
 
-    -- nibble selected for hex display (depends on mode and admin/user)
     signal nibble   : std_logic_vector(3 downto 0);
     signal hex_pat  : std_logic_vector(6 downto 0);
 
 begin
 
-    -- ----------------------------------------------------------------
-    -- Scan counter: cycles 0..4 (5 positions)
-    -- ----------------------------------------------------------------
     process(CLK_1kHz)
     begin
         if rising_edge(CLK_1kHz) then
@@ -76,10 +71,7 @@ begin
         end if;
     end process;
 
-    -- ----------------------------------------------------------------
-    -- Anode select: unchanged from original.
-    -- scan_pos=0 → AN[0] (rightmost), scan_pos=4 → AN[4] (leftmost)
-    -- ----------------------------------------------------------------
+  
     with scan_pos select
         SSD_AN <= "11110" when "000",   -- AN[0] lit
                   "11101" when "001",   -- AN[1] lit
@@ -87,23 +79,10 @@ begin
                   "10111" when "011",   -- AN[3] lit
                   "01111" when others;  -- AN[4] lit
 
-    -- ----------------------------------------------------------------
-    -- Nibble mux for ENTRY mode:
-    --
-    -- User mode  (IS_ADMIN_SLOT='0'): 4 digits, leftmost = AN[3]
-    --   scan_pos: 0→AN[0]=D4  1→AN[1]=D3  2→AN[2]=D2  3→AN[3]=D1
-    --             4→AN[4]=blank (no 5th digit for users)
-    --
-    -- Admin mode (IS_ADMIN_SLOT='1'): 5 digits, leftmost = AN[4]
-    --   scan_pos: 0→AN[0]=D5  1→AN[1]=D4  2→AN[2]=D3
-    --             3→AN[3]=D2  4→AN[4]=D1
-    --
-    -- D_BUS layout: D5[19:16] D4[15:12] D3[11:8] D2[7:4] D1[3:0]
-    -- ----------------------------------------------------------------
+    
     process(scan_pos, IS_ADMIN_SLOT, D_BUS)
     begin
         if IS_ADMIN_SLOT = '1' then
-            -- Admin: scan_pos 0=D5, 1=D4, 2=D3, 3=D2, 4=D1
             case scan_pos is
                 when "000"  => nibble <= D_BUS(19 downto 16); -- D5
                 when "001"  => nibble <= D_BUS(15 downto 12); -- D4
@@ -112,7 +91,6 @@ begin
                 when others => nibble <= D_BUS( 3 downto  0); -- D1
             end case;
         else
-            -- User: scan_pos 0=D4, 1=D3, 2=D2, 3=D1, 4=unused
             case scan_pos is
                 when "000"  => nibble <= D_BUS(15 downto 12); -- D4
                 when "001"  => nibble <= D_BUS(11 downto  8); -- D3
@@ -123,9 +101,6 @@ begin
         end if;
     end process;
 
-    -- ----------------------------------------------------------------
-    -- Hex digit decoder
-    -- ----------------------------------------------------------------
     with nibble select
         hex_pat <= "0000001" when x"0",
                    "1001111" when x"1",
@@ -145,30 +120,14 @@ begin
                    "0111000" when x"F",
                    "1111111" when others;
 
-    -- ----------------------------------------------------------------
-    -- Segment output
-    -- ----------------------------------------------------------------
+    
     process(DISP_MODE, scan_pos, hex_pat, BLANK_MASK, CURRENT_IDX,
             IS_ADMIN_SLOT)
         variable idx_pat : std_logic_vector(6 downto 0);
 
-        -- BLANK_MASK index for ENTRY mode.
-        -- In user mode:  digit N is at scan_pos (3-N), mask bit = N
-        --   scan_pos=3 → D1 → BLANK_MASK(0)
-        --   scan_pos=2 → D2 → BLANK_MASK(1)
-        --   scan_pos=1 → D3 → BLANK_MASK(2)
-        --   scan_pos=0 → D4 → BLANK_MASK(3)
-        --   scan_pos=4 → always blank (no 5th user digit)
-        -- In admin mode: digit N is at scan_pos (4-N), mask bit = N
-        --   scan_pos=4 → D1 → BLANK_MASK(0)
-        --   scan_pos=3 → D2 → BLANK_MASK(1)
-        --   scan_pos=2 → D3 → BLANK_MASK(2)
-        --   scan_pos=1 → D4 → BLANK_MASK(3)
-        --   scan_pos=0 → D5 → BLANK_MASK(4)
         variable mask_idx : integer range 0 to 4;
         variable is_blank_pos : boolean;
     begin
-        -- Build idx_pat from CURRENT_IDX
         case CURRENT_IDX is
             when "000"  => idx_pat := "0000001"; -- 0
             when "001"  => idx_pat := "1001111"; -- 1
@@ -180,16 +139,12 @@ begin
 
         case DISP_MODE is
 
-            -- --------------------------------------------------------
-            -- "000" ENTRY: digit echo with dash for untyped positions
-            -- --------------------------------------------------------
+            
             when "000" =>
                 if IS_ADMIN_SLOT = '0' then
-                    -- User mode: scan_pos=4 is always blank (no 5th digit)
                     if scan_pos = "100" then
                         SSD_SEG <= SEG_BLANK;
                     else
-                        -- mask_idx: scan_pos 3→0, 2→1, 1→2, 0→3
                         mask_idx := 3 - to_integer(scan_pos);
                         if BLANK_MASK(mask_idx) = '0' then
                             SSD_SEG <= SEG_DASH;
@@ -198,7 +153,6 @@ begin
                         end if;
                     end if;
                 else
-                    -- Admin mode: scan_pos 4→0, 3→1, 2→2, 1→3, 0→4
                     mask_idx := 4 - to_integer(scan_pos);
                     if BLANK_MASK(mask_idx) = '0' then
                         SSD_SEG <= SEG_DASH;
@@ -207,10 +161,6 @@ begin
                     end if;
                 end if;
 
-            -- --------------------------------------------------------
-            -- "001" USE n: slot selection
-            --   AN[4]=U  AN[3]=S  AN[2]=E  AN[1]=blank  AN[0]=index
-            -- --------------------------------------------------------
             when "001" =>
                 case scan_pos is
                     when "000"  => SSD_SEG <= idx_pat;
@@ -220,10 +170,6 @@ begin
                     when others => SSD_SEG <= SEG_U;
                 end case;
 
-            -- --------------------------------------------------------
-            -- "010" OPEN: oPEn
-            --   AN[4]=blank AN[3]=O AN[2]=P AN[1]=E AN[0]=n
-            -- --------------------------------------------------------
             when "010" =>
                 case scan_pos is
                     when "000"  => SSD_SEG <= SEG_n;
@@ -233,10 +179,6 @@ begin
                     when others => SSD_SEG <= SEG_BLANK;
                 end case;
 
-            -- --------------------------------------------------------
-            -- "011" ERR: error / alarm
-            --   AN[4]=blank AN[3]=blank AN[2]=E AN[1]=r AN[0]=r
-            -- --------------------------------------------------------
             when "011" =>
                 case scan_pos is
                     when "000"  => SSD_SEG <= SEG_r;
@@ -245,10 +187,6 @@ begin
                     when others => SSD_SEG <= SEG_BLANK;
                 end case;
 
-            -- --------------------------------------------------------
-            -- "100" PASS n: password entry prompt
-            --   AN[4]=P AN[3]=A AN[2]=S AN[1]=S AN[0]=index
-            -- --------------------------------------------------------
             when "100" =>
                 case scan_pos is
                     when "000"  => SSD_SEG <= idx_pat;
@@ -258,10 +196,6 @@ begin
                     when others => SSD_SEG <= SEG_P;
                 end case;
 
-            -- --------------------------------------------------------
-            -- "101" rESEt: factory reset
-            --   AN[4]=r AN[3]=E AN[2]=S AN[1]=E AN[0]=t
-            -- --------------------------------------------------------
             when "101" =>
                 case scan_pos is
                     when "000"  => SSD_SEG <= SEG_t;
@@ -271,10 +205,6 @@ begin
                     when others => SSD_SEG <= SEG_r;
                 end case;
 
-            -- --------------------------------------------------------
-            -- "110" CHG P: change password
-            --   AN[4]=C AN[3]=H AN[2]=G AN[1]=blank AN[0]=P
-            -- --------------------------------------------------------
             when "110" =>
                 case scan_pos is
                     when "000"  => SSD_SEG <= SEG_P;
@@ -284,9 +214,6 @@ begin
                     when others => SSD_SEG <= SEG_C;
                 end case;
 
-            -- --------------------------------------------------------
-            -- "111" and others: all blank
-            -- --------------------------------------------------------
             when others =>
                 SSD_SEG <= SEG_BLANK;
 

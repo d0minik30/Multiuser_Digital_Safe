@@ -133,9 +133,7 @@ architecture Structural of top is
         );
     end component;
 
-    -- ----------------------------------------------------------------
     -- CU → EU
-    -- ----------------------------------------------------------------
     signal load_d_en_s    : std_logic;
     signal inc_digit_s    : std_logic;
     signal clear_digits_s : std_logic;
@@ -152,9 +150,7 @@ architecture Structural of top is
     signal reset_error_s  : std_logic;
     signal disp_mode_s    : std_logic_vector(2 downto 0);
 
-    -- ----------------------------------------------------------------
     -- EU → CU
-    -- ----------------------------------------------------------------
     signal btn_ok_s       : std_logic;
     signal btn_down_s     : std_logic;
     signal btn_clear_s    : std_logic;
@@ -172,9 +168,7 @@ architecture Structural of top is
     signal t_access_s     : std_logic;
     signal error_coun_s : std_logic_vector(1 downto 0);
 
-    -- ----------------------------------------------------------------
     -- CU LED outputs
-    -- ----------------------------------------------------------------
     signal led_ready_s    : std_logic;
     signal led_unlock_s   : std_logic;
     signal led_alarm_s    : std_logic;
@@ -188,9 +182,7 @@ architecture Structural of top is
     signal error_anim_phase : integer range 0 to 2 := 0;
 
 
-    -- ----------------------------------------------------------------
     -- SSD outputs from EU
-    -- ----------------------------------------------------------------
     signal ssd_seg_s      : std_logic_vector(6 downto 0);
     signal ssd_an_s       : std_logic_vector(4 downto 0);
 
@@ -278,11 +270,9 @@ begin
         LED_ALARM     => led_alarm_s
     );
 
-    -- ----------------------------------------------------------------
     -- Board pin assignments
     -- 7-segment: use rightmost 5 displays (AN(4:0))
     -- AN(7:5) driven high (inactive). DP off.
-    -- ----------------------------------------------------------------
     SEG            <= ssd_seg_s;
     DP             <= '1';
     AN(4 downto 0) <= ssd_an_s;

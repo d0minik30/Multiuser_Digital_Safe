@@ -39,13 +39,10 @@ begin
     begin
         if rising_edge(CLK) then
             if MASTER_RESET = '1' then
-                -- Factory reset: all slots wiped at once
                 slot_valid <= (others => '0');
             elsif ERASE_SLOT = '1' and is_user_slot = '1' then
-                -- Admin erases one slot: just clear its valid bit
                 slot_valid(to_integer(unsigned(CURRENT_IDX))) <= '0';
             elsif WE = '1' and is_user_slot = '1' then
-                -- Normal write: save password and mark slot occupied
                 ram(to_integer(unsigned(CURRENT_IDX)))        <= D_BUS;
                 slot_valid(to_integer(unsigned(CURRENT_IDX))) <= '1';
             end if;
